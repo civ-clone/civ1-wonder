@@ -220,7 +220,7 @@ describe('city:yield:colossus', (): void => {
     ).to.equal(1);
   });
 
-  it('adds 1 to a square of 1 or 2 trade under Despotism, as the penalty only takes from more than 2', (): void => {
+  it('adds 1 to a square of 1 trade under Despotism, as the penalty only takes from more than 2 (1 → 2)', (): void => {
     expect(total(setUp(Despotism, [[new Trade(1, 'River')]]), Trade)).to.equal(
       1
     );
