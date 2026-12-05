@@ -5,6 +5,7 @@ const governmentTileYield_1 = require("@civ-clone/civ1-world/lib/governmentTileY
 const core_pending_effect_1 = require("@civ-clone/core-pending-effect");
 const PlayerGovernmentRegistry_1 = require("@civ-clone/core-government/PlayerGovernmentRegistry");
 const TileImprovements_1 = require("@civ-clone/civ1-world/TileImprovements");
+const yield_modifier_1 = require("@civ-clone/civ1-world/Rules/Tile/yield-modifier");
 const RequirementRegistry_1 = require("@civ-clone/core-requirement/RequirementRegistry");
 const TileImprovementRegistry_1 = require("@civ-clone/core-tile-improvement/TileImprovementRegistry");
 const Wonders_1 = require("../../Wonders");
@@ -45,7 +46,9 @@ const colossusSquareTrade = (tileYields, government, celebrating, railroad, poll
         return 0;
     }
     const chain = (value) => {
-        const railroaded = railroad ? value + Math.floor(value * 0.5) : value, governed = (0, governmentTileYield_1.governmentTileYield)(Yields_1.Trade, railroaded, government, celebrating);
+        const railroaded = railroad
+            ? value + Math.floor(value * yield_modifier_1.RAILROAD_BONUS)
+            : value, governed = (0, governmentTileYield_1.governmentTileYield)(Yields_1.Trade, railroaded, government, celebrating);
         return polluted ? Math.ceil(governed / 2) : governed;
     };
     return chain(base + exports.colossusTrade) - chain(base);
@@ -67,7 +70,11 @@ const getRules = (playerResearchRegistry = PlayerResearchRegistry_1.instance, wo
             government = playerGovernmentRegistry.getByPlayer(city.player());
         }
         catch (e) {
-            // A player with no government yet, as tile yields allow for.
+            // A player with no government yet, as civ1-world's tile rules allow for.
+            if (!(e instanceof TypeError) ||
+                !e.message.match(/Wrong number of PlayerGovernments/)) {
+                throw e;
+            }
         }
         const celebrating = (0, cityStatus_1.leaderCelebration)(city, pendingEffects) !== null;
         return new Yields_1.Trade(city

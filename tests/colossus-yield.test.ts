@@ -33,6 +33,8 @@ import Yield from '@civ-clone/core-yield/Yield';
 import celebrationYield from '@civ-clone/civ1-city-happiness/Rules/City/celebration-yield';
 import { expect } from 'chai';
 import wonderCityYield from '../Rules/City/yield';
+import tileYieldModifier from '@civ-clone/civ1-world/Rules/Tile/yield-modifier';
+import YieldModifier from '@civ-clone/core-world/Rules/YieldModifier';
 
 // civ-clone/web-renderer#692: the Colossus' +1 goes on a square's trade before the railroad, the government's steps
 //  and pollution (v474.05 `CityWorker.cs` L4089-4093). The tile yields here are what civ1-world's tile rules give a
@@ -40,7 +42,8 @@ import wonderCityYield from '../Rules/City/yield';
 describe('city:yield:colossus', (): void => {
   const setUp = (
     GovernmentType: typeof Government,
-    squares: Yield[][],
+    // A number is a square's trade before civ1-world's tile rules, which then run on it as the game's do.
+    squares: (Yield[] | number)[],
     {
       celebrating = false,
       polluted = false,
@@ -59,10 +62,7 @@ describe('city:yield:colossus', (): void => {
         new AvailableGovernmentRegistry(),
         ruleRegistry
       ),
-      tiles = squares.map((tileYields: Yield[], i: number) => ({
-        id: () => `tile-${i}`,
-        yields: () => tileYields,
-      })),
+      tiles: { id: () => string; yields: () => Yield[] }[] = [],
       city = {
         destroyed: () => false,
         player: () => player,
@@ -89,6 +89,24 @@ describe('city:yield:colossus', (): void => {
 
     playerGovernmentRegistry.register(playerGovernment);
     playerGovernment.set(new GovernmentType());
+
+    const tileRules = new RuleRegistry();
+
+    tileRules.register(
+      ...tileYieldModifier(tileImprovementRegistry, playerGovernmentRegistry)
+    );
+
+    squares.forEach((square: Yield[] | number, i: number): void => {
+      const tile = { id: () => `tile-${i}`, yields: (): Yield[] => tileYields },
+        tileYields: Yield[] =
+          typeof square === 'number' ? [new Trade(square, 'Terrain')] : square;
+
+      if (typeof square === 'number') {
+        tileRules.process(YieldModifier, tile, player, tileYields);
+      }
+
+      tiles.push(tile);
+    });
 
     if (celebrating) {
       pendingEffects.register(new PendingEffect(LEADER_CELEBRATION, city));
@@ -125,6 +143,63 @@ describe('city:yield:colossus', (): void => {
       .reduce((sum, cityYield) => sum + cityYield.value(), 0);
 
   const ocean = (): Yield[] => [new Food(1, 'Ocean'), new Trade(2, 'Ocean')];
+
+  const traded = (yields: Yield[]): number => total(yields, Trade);
+
+  // Through civ1-world's own tile rules, so the providers they add are the ones the Colossus reads past.
+  (
+    [
+      // Gold under Despotism: 6, penalty to 5. With the Colossus: 7, then 6.
+      ['Gold under Despotism', Despotism, 6, {}, 1],
+      // Gold with a railroad under Despotism: 6 + 3 = 9, penalty to 8. With the Colossus: 7 + 3 = 10, then 9.
+      [
+        'Gold with a railroad under Despotism',
+        Despotism,
+        6,
+        { railroad: true },
+        1,
+      ],
+      // An Ocean under Despotism: 2. With the Colossus: 3, then 2.
+      ['an Ocean under Despotism', Despotism, 2, {}, 0],
+      // An Ocean with a railroad under Despotism: 2 + 1 = 3, then 2. With the Colossus: 3 + 1 = 4, then 3.
+      [
+        'an Ocean with a railroad under Despotism',
+        Despotism,
+        2,
+        { railroad: true },
+        1,
+      ],
+      // A River with a railroad under The Republic: 1 + 0, +1 = 2. With the Colossus: 2 + 1 = 3, +1 = 4.
+      [
+        'a River with a railroad under The Republic',
+        Republic,
+        1,
+        { railroad: true },
+        2,
+      ],
+      // A River with a railroad under Monarchy: 1 + 0 = 1. With the Colossus: 2 + 1 = 3.
+      [
+        'a River with a railroad under Monarchy',
+        Monarchy,
+        1,
+        { railroad: true },
+        2,
+      ],
+      // A polluted Ocean under Monarchy: 2, halved to 1. With the Colossus: 3, halved to 2.
+      ['a polluted Ocean under Monarchy', Monarchy, 2, { polluted: true }, 1],
+      ['a square with no trade', Monarchy, 0, { railroad: true }, 0],
+    ] as [
+      string,
+      typeof Government,
+      number,
+      { railroad?: boolean; polluted?: boolean },
+      number
+    ][]
+  ).forEach(([name, GovernmentType, base, options, expected]): void => {
+    it(`adds ${expected} to ${name}, through civ1-world's tile rules`, (): void => {
+      expect(traded(setUp(GovernmentType, [base], options))).to.equal(expected);
+    });
+  });
 
   it('adds nothing to an Ocean under Despotism or Anarchy: 2 goes to 3, and the penalty takes it back to 2', (): void => {
     expect(total(setUp(Despotism, [ocean()]), Trade)).to.equal(0);

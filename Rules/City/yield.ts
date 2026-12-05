@@ -12,6 +12,7 @@ import {
   instance as playerGovernmentRegistryInstance,
 } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { Pollution, Railroad } from '@civ-clone/civ1-world/TileImprovements';
+import { RAILROAD_BONUS } from '@civ-clone/civ1-world/Rules/Tile/yield-modifier';
 import {
   RequirementRegistry,
   instance as requirementRegistryInstance,
@@ -82,7 +83,9 @@ export const colossusSquareTrade = (
   }
 
   const chain = (value: number): number => {
-    const railroaded = railroad ? value + Math.floor(value * 0.5) : value,
+    const railroaded = railroad
+        ? value + Math.floor(value * RAILROAD_BONUS)
+        : value,
       governed = governmentTileYield(
         Trade,
         railroaded,
@@ -135,7 +138,13 @@ export const getRules: (
       try {
         government = playerGovernmentRegistry.getByPlayer(city.player());
       } catch (e) {
-        // A player with no government yet, as tile yields allow for.
+        // A player with no government yet, as civ1-world's tile rules allow for.
+        if (
+          !(e instanceof TypeError) ||
+          !e.message.match(/Wrong number of PlayerGovernments/)
+        ) {
+          throw e;
+        }
       }
 
       const celebrating = leaderCelebration(city, pendingEffects) !== null;
