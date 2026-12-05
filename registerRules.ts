@@ -83,7 +83,14 @@ export const register = (game: Game): void => {
       game.requirements
     ),
     ...cityProcessYield(game.cityBuilds, game.wonders, game.cityImprovements),
-    ...cityYield(game.playerResearch, game.wonders, game.requirements),
+    ...cityYield(
+      game.playerResearch,
+      game.wonders,
+      game.requirements,
+      game.playerGovernments,
+      game.tileImprovements,
+      game.pendingEffects
+    ),
     ...cityYieldModifier(
       game.playerResearch,
       game.wonders,
