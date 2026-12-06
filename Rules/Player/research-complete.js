@@ -13,6 +13,7 @@ const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Description_1 = require("@civ-clone/core-rule/Description");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Obsolete_1 = require("@civ-clone/core-wonder/Rules/Obsolete");
+const isBarbarian_1 = require("@civ-clone/base-civilization-barbarian/isBarbarian");
 const hasDiscovered_1 = require("../lib/hasDiscovered");
 const wonderHistory_1 = require("../../lib/wonderHistory");
 // A Wonder of the type standing: not one still in `wonders` whose city is destroyed, which is lost
@@ -61,8 +62,14 @@ const greatLibraryRules = (playerResearchRegistry = PlayerResearchRegistry_1.ins
         const [owningPlayer] = wonderRegistry
             .filter(standingOfType(Wonders_1.GreatLibrary))
             .map((greatLibrary) => greatLibrary.city().player()), owningPlayerResearch = playerResearchRegistry.getByPlayer(owningPlayer);
-        return !owningPlayerResearch.completed(completedResearch.sourceClass());
-    }), new Criterion_1.default((playerResearch, completedResearch) => playerResearchRegistry.filter((playerResearch) => playerResearch.completed(completedResearch.sourceClass())).length >= exports.greatLibraryKnownBy), new Effect_1.default((playerResearch, completedResearch) => {
+        // The Barbarians learn nothing, from the Great Library either: v474.05's `has_tech()` knows no advance of
+        //  theirs (civ-clone/web-renderer#972).
+        return (!(0, isBarbarian_1.default)(owningPlayer) &&
+            !owningPlayerResearch.completed(completedResearch.sourceClass()));
+    }), 
+    // Only the civilizations count (v474.05 `ECONOMY.C` ~844, civilizations 1 to 7), not the Barbarians.
+    new Criterion_1.default((playerResearch, completedResearch) => playerResearchRegistry.filter((playerResearch) => !(0, isBarbarian_1.default)(playerResearch.player()) &&
+        playerResearch.completed(completedResearch.sourceClass())).length >= exports.greatLibraryKnownBy), new Effect_1.default((playerResearch, completedResearch) => {
         const [owningPlayer] = wonderRegistry
             .filter(standingOfType(Wonders_1.GreatLibrary))
             .map((greatLibrary) => greatLibrary.city().player()), owningPlayerResearch = playerResearchRegistry.getByPlayer(owningPlayer);
