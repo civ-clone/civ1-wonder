@@ -28,6 +28,7 @@ import Obsolete from '@civ-clone/core-wonder/Rules/Obsolete';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import Wonder from '@civ-clone/core-wonder/Wonder';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import { notDiscoveredByAnyOtherPlayer } from '../lib/hasDiscovered';
 import { isStanding } from '../../lib/wonderHistory';
 
@@ -134,13 +135,20 @@ export const greatLibraryRules = (
           owningPlayerResearch =
             playerResearchRegistry.getByPlayer(owningPlayer);
 
-        return !owningPlayerResearch.completed(completedResearch.sourceClass());
+        // The Barbarians learn nothing, from the Great Library either: v474.05's `has_tech()` knows no advance of
+        //  theirs (civ-clone/web-renderer#972).
+        return (
+          !isBarbarian(owningPlayer) &&
+          !owningPlayerResearch.completed(completedResearch.sourceClass())
+        );
       }
     ),
+    // Only the civilizations count (v474.05 `ECONOMY.C` ~844, civilizations 1 to 7), not the Barbarians.
     new Criterion(
       (playerResearch: PlayerResearch, completedResearch: Advance): boolean =>
         playerResearchRegistry.filter(
           (playerResearch: PlayerResearch): boolean =>
+            !isBarbarian(playerResearch.player()) &&
             playerResearch.completed(completedResearch.sourceClass())
         ).length >= greatLibraryKnownBy
     ),

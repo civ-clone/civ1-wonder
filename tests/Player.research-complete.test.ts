@@ -2,6 +2,7 @@
 import './lib/requirements';
 
 import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import {
   Alphabet,
   Electricity,
@@ -71,6 +72,95 @@ describe('Player.research-complete', (): void => {
         );
       }
     );
+  });
+
+  // civ-clone/web-renderer#972: v474.05's Barbarians learn nothing (`has_tech(0, …)` is always 0), and only the
+  //  civilizations count towards the two (`ECONOMY.C` ~844, civilizations 1 to 7).
+  (
+    [
+      ['owns the Great Library', true, false, false],
+      ['are one of the two', false, true, false],
+    ] as [string, boolean, boolean, boolean][]
+  ).forEach(([description, barbarianOwner, barbarianHolder, granted]): void =>
+    it(`should grant nothing when the Barbarians ${description}`, async (): Promise<void> => {
+      const ruleRegistry = new RuleRegistry(),
+        advanceRegistry = new AdvanceRegistry(),
+        wonderRegistry = new WonderRegistry(),
+        playerResearchRegistry = new PlayerResearchRegistry(),
+        [ownerResearch, holderResearch, otherResearch] = [
+          new Player(ruleRegistry),
+          new Player(ruleRegistry),
+          new Player(ruleRegistry),
+        ].map(
+          (player: Player): PlayerResearch =>
+            new PlayerResearch(player, advanceRegistry, ruleRegistry)
+        ),
+        city = await setUpCity({
+          player: ownerResearch.player(),
+          ruleRegistry,
+        });
+
+      if (barbarianOwner) {
+        ownerResearch.player().setCivilization(new Barbarian());
+      }
+
+      if (barbarianHolder) {
+        holderResearch.player().setCivilization(new Barbarian());
+      }
+
+      ruleRegistry.register(
+        ...researchComplete(
+          playerResearchRegistry,
+          ruleRegistry,
+          wonderRegistry
+        )
+      );
+      playerResearchRegistry.register(
+        ownerResearch,
+        holderResearch,
+        otherResearch
+      );
+      wonderRegistry.register(new GreatLibrary(city, ruleRegistry));
+
+      holderResearch.addAdvance(Alphabet);
+      otherResearch.addAdvance(Alphabet);
+
+      expect(ownerResearch.completed(Alphabet)).to.equal(granted);
+    })
+  );
+
+  it('should grant it when neither is the Barbarians', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      advanceRegistry = new AdvanceRegistry(),
+      wonderRegistry = new WonderRegistry(),
+      playerResearchRegistry = new PlayerResearchRegistry(),
+      [ownerResearch, holderResearch, otherResearch] = [
+        new Player(ruleRegistry),
+        new Player(ruleRegistry),
+        new Player(ruleRegistry),
+      ].map(
+        (player: Player): PlayerResearch =>
+          new PlayerResearch(player, advanceRegistry, ruleRegistry)
+      ),
+      city = await setUpCity({
+        player: ownerResearch.player(),
+        ruleRegistry,
+      });
+
+    ruleRegistry.register(
+      ...researchComplete(playerResearchRegistry, ruleRegistry, wonderRegistry)
+    );
+    playerResearchRegistry.register(
+      ownerResearch,
+      holderResearch,
+      otherResearch
+    );
+    wonderRegistry.register(new GreatLibrary(city, ruleRegistry));
+
+    holderResearch.addAdvance(Alphabet);
+    otherResearch.addAdvance(Alphabet);
+
+    expect(ownerResearch.completed(Alphabet)).to.true;
   });
 
   it('should stop granting technologies once anyone discovers University', async (): Promise<void> => {
