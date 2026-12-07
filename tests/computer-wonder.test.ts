@@ -436,6 +436,32 @@ describe("a computer player's Wonder (civ-clone/web-renderer#174)", (): void => 
     expect(giveWonder(dependencies)).instanceof(Pyramids);
   });
 
+  it('takes any one advance where a requirement says any will do', async (): Promise<void> => {
+    const given = async (advances: any[], mode: 'all' | 'any') => {
+      const { dependencies, requirementRegistry } = await setup(
+          3,
+          [{ person: true }, { advances, size: 4 }],
+          [wonderDraw(Pyramids), slotDraw(1), 0, 0, 0, 0, 0, 0]
+        ),
+        entry = requirementRegistry
+          .for(Pyramids as any, 'requires')
+          .find(({ targets }) => targets.includes(Masonry as any))!;
+
+      // A plugin has the Pyramids need Masonry and Bronze Working, or either.
+      requirementRegistry.replace(entry.id, {
+        ...entry,
+        mode,
+        targets: [Masonry as any, BronzeWorking as any],
+      } as any);
+
+      return giveWonder(dependencies);
+    };
+
+    expect(await given([Masonry], 'any')).instanceof(Pyramids);
+    expect(await given([Masonry], 'all')).null;
+    expect(await given([Masonry, BronzeWorking], 'all')).instanceof(Pyramids);
+  });
+
   it('gives nothing to the city of a player nobody plays', async (): Promise<void> => {
     const { dependencies } = await setup(
       3,
