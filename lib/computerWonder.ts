@@ -84,10 +84,15 @@ import Player from '@civ-clone/core-player/Player';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import { everBuilt } from './wonderHistory';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
+import {
+  RequirementRegistry,
+  instance as requirementRegistryInstance,
+} from '@civ-clone/core-requirement/RequirementRegistry';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
+import { IConstructor } from '@civ-clone/core-registry/Registry';
 import isHuman from '@civ-clone/civ1-difficulty/isHuman';
 import { levelOf } from '@civ-clone/civ1-difficulty/level';
 import { militaryPower } from '@civ-clone/core-power/lib/strength';
-import { requiresAdvance } from '../Requirements';
 import { wonderCosts } from '../Rules/City/build-cost';
 import { instance as rngInstance } from '@civ-clone/core-random';
 
@@ -102,6 +107,7 @@ export interface ComputerWonderDependencies {
   playerRegistry?: PlayerRegistry;
   playerResearchRegistry?: PlayerResearchRegistry;
   playerTreasuryRegistry?: PlayerTreasuryRegistry;
+  requirementRegistry?: RequirementRegistry;
   randomNumberGenerator?: () => number;
   ruleRegistry?: RuleRegistry;
   unitRegistry?: UnitRegistry;
@@ -144,15 +150,6 @@ const costOf = (WonderType: typeof Wonder): number =>
   wonderCosts.find(([Listed]): boolean => Listed === WonderType)?.[1] ??
   Infinity;
 
-// The advance each Wonder needs, from the entries the build rules are made from.
-const advanceFor = (WonderType: typeof Wonder): typeof Advance | null => {
-  const entry = requiresAdvance.find(
-    (requirement): boolean => requirement.subject === WonderType
-  );
-
-  return (entry?.targets[0] as typeof Advance | undefined) ?? null;
-};
-
 /**
  * What v474.05 does once every player has moved (civd `TURN.C` `ai_event`): one try for each level from 0 up to the
  *  game's, so one on Chieftain and five on Emperor, each drawing a Wonder and one of 128 city slots, and stopping at
@@ -189,6 +186,7 @@ export const giveWonder = (
       playerResearchRegistry = playerResearchRegistryInstance,
       playerTreasuryRegistry = playerTreasuryRegistryInstance,
       randomNumberGenerator = rngInstance,
+      requirementRegistry = requirementRegistryInstance,
       ruleRegistry = ruleRegistryInstance,
       unitRegistry = unitRegistryInstance,
       wonderRegistry = wonderRegistryInstance,
@@ -210,6 +208,24 @@ export const giveWonder = (
       playerResearchRegistry.getByPlayer(player).completed(AdvanceType),
     aPersonHas = (AdvanceType: typeof Advance | null): boolean =>
       people.some((person: Player): boolean => has(person, AdvanceType)),
+    // Whether `player` knows each advance the Wonder needs, by the game's requirements as they stand: the entries the
+    //  build rules are made from, which a plugin may have changed.
+    canBuild = (player: Player, WonderType: typeof Wonder): boolean =>
+      requirementRegistry
+        .for(WonderType as unknown as IConstructor, 'requires')
+        .every((entry): boolean =>
+          entry.targets.every(
+            (target): boolean =>
+              !Object.isPrototypeOf.call(Advance, target) ||
+              has(player, target as typeof Advance)
+          )
+        ),
+    // A player the computer plays, as the rule that keeps Wonders from their builds has it: one nobody plays yet is
+    //  given nothing.
+    isComputer = (player: Player): boolean =>
+      clientRegistry
+        .getBy('player', player)
+        .some((client): boolean => client instanceof AIClient),
     aPersonBuilds = (WonderType: typeof Wonder): boolean =>
       people.some((person: Player): boolean =>
         cityRegistry
@@ -229,7 +245,10 @@ export const giveWonder = (
     let WonderType =
       WONDER_ORDER[Math.floor(randomNumberGenerator() * WONDER_ORDER.length)];
 
-    if (level === 0 && !aPersonHas(advanceFor(WonderType))) {
+    if (
+      level === 0 &&
+      !people.some((person: Player): boolean => canBuild(person, WonderType))
+    ) {
       continue;
     }
 
@@ -271,13 +290,15 @@ export const giveWonder = (
 
     if (
       WonderType === ManhattanProject &&
-      aPersonHas(NuclearFission) &&
-      people.some((person: Player): boolean => power(player) > power(person))
+      people.some(
+        (person: Player): boolean =>
+          has(person, NuclearFission) && power(player) > power(person)
+      )
     ) {
       continue;
     }
 
-    if (people.includes(player)) {
+    if (!isComputer(player)) {
       continue;
     }
 
@@ -290,7 +311,7 @@ export const giveWonder = (
         cityGrowthRegistry.getByCity(city).size() >
         cost / SHIELDS_PER_CITIZEN
       ) ||
-      !has(player, advanceFor(WonderType))
+      !canBuild(player, WonderType)
     ) {
       continue;
     }

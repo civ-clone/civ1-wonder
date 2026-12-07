@@ -12,6 +12,7 @@ import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { UnitRegistry } from '@civ-clone/core-unit/UnitRegistry';
 import { WonderRegistry } from '@civ-clone/core-wonder/WonderRegistry';
 import Wonder from '@civ-clone/core-wonder/Wonder';
+import { RequirementRegistry } from '@civ-clone/core-requirement/RequirementRegistry';
 export interface ComputerWonderDependencies {
   cityBuildRegistry?: CityBuildRegistry;
   cityGrowthRegistry?: CityGrowthRegistry;
@@ -23,6 +24,7 @@ export interface ComputerWonderDependencies {
   playerRegistry?: PlayerRegistry;
   playerResearchRegistry?: PlayerResearchRegistry;
   playerTreasuryRegistry?: PlayerTreasuryRegistry;
+  requirementRegistry?: RequirementRegistry;
   randomNumberGenerator?: () => number;
   ruleRegistry?: RuleRegistry;
   unitRegistry?: UnitRegistry;

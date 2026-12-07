@@ -14,6 +14,8 @@ import {
   giveWonder,
 } from '../lib/computerWonder';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
+import { RequirementRegistry } from '@civ-clone/core-requirement/RequirementRegistry';
+import { requiresAdvance } from '../Requirements';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import Advance from '@civ-clone/core-science/Advance';
 import { Anarchy } from '@civ-clone/civ1-government/Governments';
@@ -63,6 +65,7 @@ const setup = async (
     wonderRegistry = new WonderRegistry(),
     cityImprovementRegistry = new CityImprovementRegistry(),
     engine = new Engine(),
+    requirementRegistry = new RequirementRegistry(ruleRegistry),
     world = await new World(
       new FillGenerator(40, 10, Grassland),
       ruleRegistry
@@ -85,6 +88,7 @@ const setup = async (
     remaining = [...draws];
 
   cityRegistry.register(...cities);
+  requirementRegistry.add(null, ...requiresAdvance);
   ruleRegistry.register(
     ...buildingComplete(
       { filter: () => [] } as any,
@@ -156,6 +160,7 @@ const setup = async (
 
       return remaining.shift()!;
     },
+    requirementRegistry,
     ruleRegistry,
     unitRegistry: {
       getByPlayer: (player: Player) => [{ power: side(player).power ?? 0 }],
@@ -167,6 +172,7 @@ const setup = async (
     announced,
     cities,
     dependencies,
+    requirementRegistry,
     gold: (index: number) => gold.get(players[index]),
     progress: (index: number) => progress.get(cities[index]),
     remaining,
@@ -409,6 +415,41 @@ describe("a computer player's Wonder (civ-clone/web-renderer#174)", (): void => 
       );
 
     expect((rule.process(city, Pyramids as any) as any).validate()).true;
+  });
+
+  it("goes by the game's requirements as they stand, not as they were listed", async (): Promise<void> => {
+    const { dependencies, requirementRegistry } = await setup(
+        3,
+        [{ person: true }, { advances: [BronzeWorking], size: 4 }],
+        [wonderDraw(Pyramids), slotDraw(1)]
+      ),
+      entry = requirementRegistry
+        .for(Pyramids as any, 'requires')
+        .find(({ targets }) => targets.includes(Masonry as any))!;
+
+    // A plugin has the Pyramids need Bronze Working.
+    requirementRegistry.replace(entry.id, {
+      ...entry,
+      targets: [BronzeWorking as any],
+    } as any);
+
+    expect(giveWonder(dependencies)).instanceof(Pyramids);
+  });
+
+  it('gives nothing to the city of a player nobody plays', async (): Promise<void> => {
+    const { dependencies } = await setup(
+      3,
+      [{ person: true }, { advances: [Masonry], size: 4 }],
+      [wonderDraw(Pyramids), slotDraw(1), 0, 0, 0, 0, 0, 0]
+    );
+
+    (dependencies.clientRegistry as any).getBy = (
+      key: string,
+      player: Player
+    ) =>
+      player === (dependencies.playerRegistry as any).entries()[0] ? [{}] : [];
+
+    expect(giveWonder(dependencies)).null;
   });
 
   it('gives nothing to a city the barbarians hold', async (): Promise<void> => {

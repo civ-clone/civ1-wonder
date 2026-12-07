@@ -35,6 +35,7 @@ const computerWonderDependenciesOf = (game) => ({
     playerResearchRegistry: game.playerResearch,
     playerTreasuryRegistry: game.playerTreasuries,
     randomNumberGenerator: game.rng,
+    requirementRegistry: game.requirements,
     ruleRegistry: game.rules,
     unitRegistry: game.units,
     wonderRegistry: game.wonders,
