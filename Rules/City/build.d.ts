@@ -3,6 +3,7 @@ import {
   Deriver,
   RequirementRegistry,
 } from '@civ-clone/core-requirement/RequirementRegistry';
+import { ClientRegistry } from '@civ-clone/core-client/ClientRegistry';
 import { CityImprovementRegistry } from '@civ-clone/core-city-improvement/CityImprovementRegistry';
 import { LandMassRegistry } from '@civ-clone/core-world/LandMassRegistry';
 import { PlayerResearchRegistry } from '@civ-clone/core-science/PlayerResearchRegistry';
@@ -17,6 +18,14 @@ import { WonderRegistry } from '@civ-clone/core-wonder/WonderRegistry';
 export declare const builtOnceRule: (
   wonderRegistry?: WonderRegistry,
   cityImprovementRegistry?: CityImprovementRegistry
+) => Build;
+/**
+ * A computer player's city isn't offered a Wonder: v474.05's never choose one to build (`ECONOMY.C` `find_slot`
+ *  leaves every Wonder unranked for them), and are given theirs instead (`lib/computerWonder`). A person's city is
+ *  offered them as ever, whoever chooses for it, and so is the city of a player nobody plays yet. civ-clone/web-renderer#174.
+ */
+export declare const computerBuildsNoneRule: (
+  clientRegistry?: ClientRegistry
 ) => Build;
 /**
  * The rule `entry` is played by: a city may build its subject only once each advance and Wonder it `requires` is held,
@@ -60,6 +69,7 @@ export declare const getRules: (
   wonderRegistry?: WonderRegistry,
   landMassRegistry?: LandMassRegistry,
   requirementRegistry?: RequirementRegistry,
-  cityImprovementRegistry?: CityImprovementRegistry
+  cityImprovementRegistry?: CityImprovementRegistry,
+  clientRegistry?: ClientRegistry
 ) => Build[];
 export default getRules;

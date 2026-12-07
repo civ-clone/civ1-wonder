@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = void 0;
+exports.register = exports.computerWonderDependenciesOf = void 0;
 const build_1 = require("./Rules/City/build");
 const Requirements_1 = require("./Requirements");
 const build_cost_1 = require("./Rules/City/build-cost");
@@ -22,8 +22,26 @@ const wonder_helped_1 = require("./Rules/Unit/wonder-helped");
 const yield_2 = require("./Rules/Unit/yield");
 const obsolete_1 = require("./Rules/Wonder/obsolete");
 const core_game_1 = require("@civ-clone/core-game");
+const start_1 = require("./Rules/Turn/start");
+const computerWonderDependenciesOf = (game) => ({
+    cityBuildRegistry: game.cityBuilds,
+    cityGrowthRegistry: game.cityGrowth,
+    cityImprovementRegistry: game.cityImprovements,
+    cityRegistry: game.cities,
+    clientRegistry: game.clients,
+    gameDifficultyRegistry: game.difficulty,
+    playerGovernmentRegistry: game.playerGovernments,
+    playerRegistry: game.players,
+    playerResearchRegistry: game.playerResearch,
+    playerTreasuryRegistry: game.playerTreasuries,
+    randomNumberGenerator: game.rng,
+    ruleRegistry: game.rules,
+    unitRegistry: game.units,
+    wonderRegistry: game.wonders,
+});
+exports.computerWonderDependenciesOf = computerWonderDependenciesOf;
 const register = (game) => {
-    game.rules.register((0, build_1.builtOnceRule)(game.wonders, game.cityImprovements));
+    game.rules.register((0, build_1.builtOnceRule)(game.wonders, game.cityImprovements), (0, build_1.computerBuildsNoneRule)(game.clients), ...(0, start_1.default)((0, exports.computerWonderDependenciesOf)(game)));
     // Which Wonders a city may build, and what they make buildable, from the entries in `Requirements`; then, below,
     //  their obsolescence. Each lands where those rules always were, so nothing else moves in the order rules run
     //  (civ-clone/web-renderer#37).

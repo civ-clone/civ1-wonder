@@ -1,9 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getRules = exports.hooverDamPlantRules = exports.deriveBuildRules = exports.buildRulesFor = exports.builtOnceRule = void 0;
+exports.getRules = exports.hooverDamPlantRules = exports.deriveBuildRules = exports.buildRulesFor = exports.computerBuildsNoneRule = exports.builtOnceRule = void 0;
 const Build_1 = require("@civ-clone/core-city-build/Rules/Build");
 const RequirementRegistry_1 = require("@civ-clone/core-requirement/RequirementRegistry");
 const RuleIds_1 = require("../../RuleIds");
+const ClientRegistry_1 = require("@civ-clone/core-client/ClientRegistry");
 const Wonders_1 = require("../../Wonders");
 const CityImprovementRegistry_1 = require("@civ-clone/core-city-improvement/CityImprovementRegistry");
 const CityImprovements_1 = require("@civ-clone/civ1-city-improvement/CityImprovements");
@@ -11,6 +12,7 @@ const LandMassRegistry_1 = require("@civ-clone/core-world/LandMassRegistry");
 const PlayerResearchRegistry_1 = require("@civ-clone/core-science/PlayerResearchRegistry");
 const Requirement_1 = require("@civ-clone/core-requirement/Requirement");
 const WonderRegistry_1 = require("@civ-clone/core-wonder/WonderRegistry");
+const AIClient_1 = require("@civ-clone/core-ai-client/AIClient");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Wonder_1 = require("@civ-clone/core-wonder/Wonder");
@@ -25,6 +27,15 @@ const onWonderLandMass_1 = require("../lib/onWonderLandMass");
  */
 const builtOnceRule = (wonderRegistry = WonderRegistry_1.instance, cityImprovementRegistry = CityImprovementRegistry_1.instance) => new Build_1.Build('civ1-wonder:city/build/once', Wonder_1.default, new Criterion_1.default((city, BuildItem) => Object.isPrototypeOf.call(Wonder_1.default, BuildItem)), new Effect_1.default((city, WonderType) => new Criterion_1.default(() => !(0, wonderHistory_1.everBuilt)(WonderType, wonderRegistry, cityImprovementRegistry))));
 exports.builtOnceRule = builtOnceRule;
+/**
+ * A computer player's city isn't offered a Wonder: v474.05's never choose one to build (`ECONOMY.C` `find_slot`
+ *  leaves every Wonder unranked for them), and are given theirs instead (`lib/computerWonder`). A person's city is
+ *  offered them as ever, whoever chooses for it, and so is the city of a player nobody plays yet. civ-clone/web-renderer#174.
+ */
+const computerBuildsNoneRule = (clientRegistry = ClientRegistry_1.instance) => new Build_1.Build(RuleIds_1.COMPUTER_BUILDS_NO_WONDER_RULE, Wonder_1.default, new Criterion_1.default((city, BuildItem) => Object.isPrototypeOf.call(Wonder_1.default, BuildItem)), new Effect_1.default((city) => new Criterion_1.default(() => !clientRegistry
+    .getBy('player', city.player())
+    .some((client) => client instanceof AIClient_1.default))));
+exports.computerBuildsNoneRule = computerBuildsNoneRule;
 /**
  * The rule `entry` is played by: a city may build its subject only once each advance and Wonder it `requires` is held,
  * by the city's player or, for a `world` entry, by anyone (the Manhattan Project, for Nuclear units). A Wonder in a
@@ -78,8 +89,9 @@ exports.hooverDamPlantRules = hooverDamPlantRules;
  * `requirements` (tests): a game's are registered through `game.requirements`, so a plugin can change an entry and its
  * rule together.
  */
-const getRules = (playerResearchRegistry = PlayerResearchRegistry_1.instance, wonderRegistry = WonderRegistry_1.instance, landMassRegistry = LandMassRegistry_1.instance, requirementRegistry = RequirementRegistry_1.instance, cityImprovementRegistry = CityImprovementRegistry_1.instance) => [
+const getRules = (playerResearchRegistry = PlayerResearchRegistry_1.instance, wonderRegistry = WonderRegistry_1.instance, landMassRegistry = LandMassRegistry_1.instance, requirementRegistry = RequirementRegistry_1.instance, cityImprovementRegistry = CityImprovementRegistry_1.instance, clientRegistry = ClientRegistry_1.instance) => [
     (0, exports.builtOnceRule)(wonderRegistry, cityImprovementRegistry),
+    (0, exports.computerBuildsNoneRule)(clientRegistry),
     ...Requirements_1.default.flatMap((entry) => (0, exports.buildRulesFor)(entry, playerResearchRegistry, wonderRegistry, cityImprovementRegistry)),
     ...(0, exports.hooverDamPlantRules)(playerResearchRegistry, wonderRegistry, landMassRegistry, requirementRegistry),
 ];

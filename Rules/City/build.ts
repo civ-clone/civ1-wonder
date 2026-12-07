@@ -4,7 +4,14 @@ import {
   RequirementRegistry,
   instance as requirementRegistryInstance,
 } from '@civ-clone/core-requirement/RequirementRegistry';
-import { HOOVER_DAM_PLANT_RULE_PREFIX } from '../../RuleIds';
+import {
+  COMPUTER_BUILDS_NO_WONDER_RULE,
+  HOOVER_DAM_PLANT_RULE_PREFIX,
+} from '../../RuleIds';
+import {
+  ClientRegistry,
+  instance as clientRegistryInstance,
+} from '@civ-clone/core-client/ClientRegistry';
 import { HooverDam } from '../../Wonders';
 import {
   CityImprovementRegistry,
@@ -32,6 +39,7 @@ import {
   WonderRegistry,
   instance as wonderRegistryInstance,
 } from '@civ-clone/core-wonder/WonderRegistry';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
 import Advance from '@civ-clone/core-science/Advance';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import City from '@civ-clone/core-city/City';
@@ -69,6 +77,31 @@ export const builtOnceRule = (
               wonderRegistry,
               cityImprovementRegistry
             )
+        )
+    )
+  );
+
+/**
+ * A computer player's city isn't offered a Wonder: v474.05's never choose one to build (`ECONOMY.C` `find_slot`
+ *  leaves every Wonder unranked for them), and are given theirs instead (`lib/computerWonder`). A person's city is
+ *  offered them as ever, whoever chooses for it, and so is the city of a player nobody plays yet. civ-clone/web-renderer#174.
+ */
+export const computerBuildsNoneRule = (
+  clientRegistry: ClientRegistry = clientRegistryInstance
+): Build =>
+  new Build(
+    COMPUTER_BUILDS_NO_WONDER_RULE,
+    Wonder,
+    new Criterion((city: City, BuildItem: IConstructor): boolean =>
+      Object.isPrototypeOf.call(Wonder, BuildItem)
+    ),
+    new Effect(
+      (city: City): IBuildCriterion =>
+        new Criterion(
+          (): boolean =>
+            !clientRegistry
+              .getBy('player', city.player())
+              .some((client): boolean => client instanceof AIClient)
         )
     )
   );
@@ -197,15 +230,18 @@ export const getRules: (
   wonderRegistry?: WonderRegistry,
   landMassRegistry?: LandMassRegistry,
   requirementRegistry?: RequirementRegistry,
-  cityImprovementRegistry?: CityImprovementRegistry
+  cityImprovementRegistry?: CityImprovementRegistry,
+  clientRegistry?: ClientRegistry
 ) => Build[] = (
   playerResearchRegistry: PlayerResearchRegistry = playerResearchRegistryInstance,
   wonderRegistry: WonderRegistry = wonderRegistryInstance,
   landMassRegistry: LandMassRegistry = landMassRegistryInstance,
   requirementRegistry: RequirementRegistry = requirementRegistryInstance,
-  cityImprovementRegistry: CityImprovementRegistry = cityImprovementRegistryInstance
+  cityImprovementRegistry: CityImprovementRegistry = cityImprovementRegistryInstance,
+  clientRegistry: ClientRegistry = clientRegistryInstance
 ): Build[] => [
   builtOnceRule(wonderRegistry, cityImprovementRegistry),
+  computerBuildsNoneRule(clientRegistry),
   ...buildRequirements.flatMap((entry: Requirement): Build[] =>
     buildRulesFor(
       entry,

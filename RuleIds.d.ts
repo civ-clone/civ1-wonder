@@ -10,3 +10,12 @@ export declare const UNITED_NATIONS_PACIFIED_RULE =
  */
 export declare const HOOVER_DAM_PLANT_RULE_PREFIX =
   'civ1-wonder:city/build/hoover-dam-plant';
+/**
+ * Each turn, a computer player's city may be given a Wonder, the more often the higher the level
+ * (civ-clone/web-renderer#174).
+ */
+export declare const COMPUTER_WONDER_RULE =
+  'civ1-wonder:turn/start/computer-wonder';
+/** A computer player's city isn't offered a Wonder to build: it's given them (`COMPUTER_WONDER_RULE`). */
+export declare const COMPUTER_BUILDS_NO_WONDER_RULE =
+  'civ1-wonder:city/build/computer-builds-none';

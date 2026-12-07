@@ -82,6 +82,7 @@ describe('civ1-wonder requirements', (): void => {
     //  fails here.
     expect(ids(getBuildRules())).eql([
       'civ1-wonder:city/build/once',
+      'civ1-wonder:city/build/computer-builds-none',
       'civ1-wonder:city/build/requires-advance/Colossus',
       'civ1-wonder:city/build/requires-advance/CopernicusObservatory',
       'civ1-wonder:city/build/requires-advance/GreatLibrary',
