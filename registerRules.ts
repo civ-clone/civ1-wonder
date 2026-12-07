@@ -1,5 +1,6 @@
 import {
   builtOnceRule,
+  computerBuildsNoneRule,
   deriveBuildRules,
   hooverDamPlantRules,
 } from './Rules/City/build';
@@ -30,10 +31,36 @@ import unitAction from './Rules/Unit/action';
 import unitWonderHelped from './Rules/Unit/wonder-helped';
 import unitYield from './Rules/Unit/yield';
 import wonderObsolete from './Rules/Wonder/obsolete';
+import { ComputerWonderDependencies } from './lib/computerWonder';
 import { Game, defaultGame } from '@civ-clone/core-game';
+import turnStart from './Rules/Turn/start';
+
+export const computerWonderDependenciesOf = (
+  game: Game
+): ComputerWonderDependencies => ({
+  cityBuildRegistry: game.cityBuilds,
+  cityGrowthRegistry: game.cityGrowth,
+  cityImprovementRegistry: game.cityImprovements,
+  cityRegistry: game.cities,
+  clientRegistry: game.clients,
+  gameDifficultyRegistry: game.difficulty,
+  playerGovernmentRegistry: game.playerGovernments,
+  playerRegistry: game.players,
+  playerResearchRegistry: game.playerResearch,
+  playerTreasuryRegistry: game.playerTreasuries,
+  randomNumberGenerator: game.rng,
+  requirementRegistry: game.requirements,
+  ruleRegistry: game.rules,
+  unitRegistry: game.units,
+  wonderRegistry: game.wonders,
+});
 
 export const register = (game: Game): void => {
-  game.rules.register(builtOnceRule(game.wonders, game.cityImprovements));
+  game.rules.register(
+    builtOnceRule(game.wonders, game.cityImprovements),
+    computerBuildsNoneRule(game.clients, game.players),
+    ...turnStart(computerWonderDependenciesOf(game))
+  );
 
   // Which Wonders a city may build, and what they make buildable, from the entries in `Requirements`; then, below,
   //  their obsolescence. Each lands where those rules always were, so nothing else moves in the order rules run
