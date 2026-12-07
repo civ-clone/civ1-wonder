@@ -14,6 +14,12 @@ import {
 } from '@civ-clone/core-client/ClientRegistry';
 import { HooverDam } from '../../Wonders';
 import {
+  PlayerRegistry,
+  instance as playerRegistryInstance,
+} from '@civ-clone/core-player/PlayerRegistry';
+import Player from '@civ-clone/core-player/Player';
+import isHuman from '@civ-clone/civ1-difficulty/isHuman';
+import {
   CityImprovementRegistry,
   instance as cityImprovementRegistryInstance,
 } from '@civ-clone/core-city-improvement/CityImprovementRegistry';
@@ -87,7 +93,8 @@ export const builtOnceRule = (
  *  offered them as ever, whoever chooses for it, and so is the city of a player nobody plays yet. civ-clone/web-renderer#174.
  */
 export const computerBuildsNoneRule = (
-  clientRegistry: ClientRegistry = clientRegistryInstance
+  clientRegistry: ClientRegistry = clientRegistryInstance,
+  playerRegistry: PlayerRegistry = playerRegistryInstance
 ): Build =>
   new Build(
     COMPUTER_BUILDS_NO_WONDER_RULE,
@@ -101,7 +108,13 @@ export const computerBuildsNoneRule = (
           (): boolean =>
             !clientRegistry
               .getBy('player', city.player())
-              .some((client): boolean => client instanceof AIClient)
+              .some((client): boolean => client instanceof AIClient) ||
+            // With no person playing, none is given either, so the computer players build their own.
+            !playerRegistry
+              .entries()
+              .some((player: Player): boolean =>
+                isHuman(player, clientRegistry)
+              )
         )
     )
   );
@@ -231,17 +244,19 @@ export const getRules: (
   landMassRegistry?: LandMassRegistry,
   requirementRegistry?: RequirementRegistry,
   cityImprovementRegistry?: CityImprovementRegistry,
-  clientRegistry?: ClientRegistry
+  clientRegistry?: ClientRegistry,
+  playerRegistry?: PlayerRegistry
 ) => Build[] = (
   playerResearchRegistry: PlayerResearchRegistry = playerResearchRegistryInstance,
   wonderRegistry: WonderRegistry = wonderRegistryInstance,
   landMassRegistry: LandMassRegistry = landMassRegistryInstance,
   requirementRegistry: RequirementRegistry = requirementRegistryInstance,
   cityImprovementRegistry: CityImprovementRegistry = cityImprovementRegistryInstance,
-  clientRegistry: ClientRegistry = clientRegistryInstance
+  clientRegistry: ClientRegistry = clientRegistryInstance,
+  playerRegistry: PlayerRegistry = playerRegistryInstance
 ): Build[] => [
   builtOnceRule(wonderRegistry, cityImprovementRegistry),
-  computerBuildsNoneRule(clientRegistry),
+  computerBuildsNoneRule(clientRegistry, playerRegistry),
   ...buildRequirements.flatMap((entry: Requirement): Build[] =>
     buildRulesFor(
       entry,

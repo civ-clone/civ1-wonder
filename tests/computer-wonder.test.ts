@@ -13,6 +13,7 @@ import {
   WONDER_ORDER,
   giveWonder,
 } from '../lib/computerWonder';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import Advance from '@civ-clone/core-science/Advance';
 import { Anarchy } from '@civ-clone/civ1-government/Governments';
@@ -373,23 +374,53 @@ describe("a computer player's Wonder (civ-clone/web-renderer#174)", (): void => 
   });
 
   it("isn't offered to a computer player's city to build, but is to a person's, or one nobody plays", (): void => {
-    const offered = (clients: unknown[]): boolean => {
-      const city = { player: () => 'player' } as unknown as City,
-        rule = computerBuildsNoneRule({
-          getBy: () => clients,
-        } as any);
+    const computer = Object.create(AIClient.prototype),
+      // The city's player is 'player'; 'person', where there is one, is played by a person.
+      offered = (clients: unknown[], person: boolean = true): boolean => {
+        const city = { player: () => 'player' } as unknown as City,
+          rule = computerBuildsNoneRule(
+            {
+              getBy: (key: string, player: string) =>
+                player === 'person' ? [{}] : clients,
+            } as any,
+            {
+              entries: () => (person ? ['player', 'person'] : ['player']),
+            } as any
+          );
 
-      return (
-        rule.validate(city, Pyramids as any) &&
-        (rule.process(city, Pyramids as any) as any).validate()
+        return (
+          rule.validate(city, Pyramids as any) &&
+          (rule.process(city, Pyramids as any) as any).validate()
+        );
+      };
+
+    expect([offered([computer]), offered([{}]), offered([])]).eql([
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it("is offered to a computer player's city while no person plays, as none is given then", (): void => {
+    const city = { player: () => 'player' } as unknown as City,
+      rule = computerBuildsNoneRule(
+        { getBy: () => [Object.create(AIClient.prototype)] } as any,
+        { entries: () => ['player', 'other'] } as any
       );
-    };
 
-    expect([
-      offered([Object.create(AIClient.prototype)]),
-      offered([{}]),
-      offered([]),
-    ]).eql([false, true, true]);
+    expect((rule.process(city, Pyramids as any) as any).validate()).true;
+  });
+
+  it('gives nothing to a city the barbarians hold', async (): Promise<void> => {
+    const { cities, dependencies } = await setup(
+      3,
+      [{ person: true }, { advances: [Masonry], size: 4 }],
+      [wonderDraw(Pyramids), slotDraw(1), 0, 0, 0, 0, 0, 0]
+    );
+
+    cities[1].player().setCivilization(new Barbarian());
+
+    expect(giveWonder(dependencies)).null;
   });
 
   it('registers both rules with a game, under their ids', (): void => {

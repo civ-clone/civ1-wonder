@@ -19,7 +19,6 @@
   },
   "devDependencies": {
     "@civ-clone/civ1-trade-rate": "github:civ-clone/civ1-trade-rate",
-    "@civ-clone/core-city-growth": "^0.1.4",
     "@civ-clone/core-player-world": "^0.1.0",
     "@civ-clone/core-save-game": "^0.1.2",
     "@civ-clone/core-trade-rate": "^0.1.0",
@@ -72,6 +71,7 @@
     "@civ-clone/core-ai-client": "^0.1.0",
     "@civ-clone/core-city": "^0.1.23",
     "@civ-clone/core-city-build": "^0.1.14",
+    "@civ-clone/core-city-growth": "^0.1.4",
     "@civ-clone/core-city-improvement": "^0.1.8",
     "@civ-clone/core-client": "^0.1.0",
     "@civ-clone/core-difficulty": "^0.1.0",

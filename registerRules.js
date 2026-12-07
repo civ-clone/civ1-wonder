@@ -41,7 +41,7 @@ const computerWonderDependenciesOf = (game) => ({
 });
 exports.computerWonderDependenciesOf = computerWonderDependenciesOf;
 const register = (game) => {
-    game.rules.register((0, build_1.builtOnceRule)(game.wonders, game.cityImprovements), (0, build_1.computerBuildsNoneRule)(game.clients), ...(0, start_1.default)((0, exports.computerWonderDependenciesOf)(game)));
+    game.rules.register((0, build_1.builtOnceRule)(game.wonders, game.cityImprovements), (0, build_1.computerBuildsNoneRule)(game.clients, game.players), ...(0, start_1.default)((0, exports.computerWonderDependenciesOf)(game)));
     // Which Wonders a city may build, and what they make buildable, from the entries in `Requirements`; then, below,
     //  their obsolescence. Each lands where those rules always were, so nothing else moves in the order rules run
     //  (civ-clone/web-renderer#37).

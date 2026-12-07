@@ -57,7 +57,7 @@ export const computerWonderDependenciesOf = (
 export const register = (game: Game): void => {
   game.rules.register(
     builtOnceRule(game.wonders, game.cityImprovements),
-    computerBuildsNoneRule(game.clients),
+    computerBuildsNoneRule(game.clients, game.players),
     ...turnStart(computerWonderDependenciesOf(game))
   );
 

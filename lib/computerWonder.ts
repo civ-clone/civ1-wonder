@@ -83,6 +83,7 @@ import { NuclearFission } from '@civ-clone/civ1-science/Advances';
 import Player from '@civ-clone/core-player/Player';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import { everBuilt } from './wonderHistory';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import isHuman from '@civ-clone/civ1-difficulty/isHuman';
 import { levelOf } from '@civ-clone/civ1-difficulty/level';
 import { militaryPower } from '@civ-clone/core-power/lib/strength';
@@ -244,6 +245,12 @@ export const giveWonder = (
     }
 
     const player = city.player();
+
+    // The barbarians hold cities and are nobody's rival for a Wonder: they keep no government, research or treasury
+    //  to ask.
+    if (isBarbarian(player)) {
+      continue;
+    }
 
     if (playerGovernmentRegistry.getByPlayer(player).is(Anarchy)) {
       continue;

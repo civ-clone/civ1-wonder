@@ -4,6 +4,7 @@ import {
   RequirementRegistry,
 } from '@civ-clone/core-requirement/RequirementRegistry';
 import { ClientRegistry } from '@civ-clone/core-client/ClientRegistry';
+import { PlayerRegistry } from '@civ-clone/core-player/PlayerRegistry';
 import { CityImprovementRegistry } from '@civ-clone/core-city-improvement/CityImprovementRegistry';
 import { LandMassRegistry } from '@civ-clone/core-world/LandMassRegistry';
 import { PlayerResearchRegistry } from '@civ-clone/core-science/PlayerResearchRegistry';
@@ -25,7 +26,8 @@ export declare const builtOnceRule: (
  *  offered them as ever, whoever chooses for it, and so is the city of a player nobody plays yet. civ-clone/web-renderer#174.
  */
 export declare const computerBuildsNoneRule: (
-  clientRegistry?: ClientRegistry
+  clientRegistry?: ClientRegistry,
+  playerRegistry?: PlayerRegistry
 ) => Build;
 /**
  * The rule `entry` is played by: a city may build its subject only once each advance and Wonder it `requires` is held,
@@ -70,6 +72,7 @@ export declare const getRules: (
   landMassRegistry?: LandMassRegistry,
   requirementRegistry?: RequirementRegistry,
   cityImprovementRegistry?: CityImprovementRegistry,
-  clientRegistry?: ClientRegistry
+  clientRegistry?: ClientRegistry,
+  playerRegistry?: PlayerRegistry
 ) => Build[];
 export default getRules;
