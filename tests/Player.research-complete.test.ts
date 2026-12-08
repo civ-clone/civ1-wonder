@@ -3,6 +3,7 @@ import './lib/requirements';
 
 import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import {
   Alphabet,
   Electricity,
@@ -237,6 +238,47 @@ describe('Player.research-complete', (): void => {
     playerResearches.forEach((playerResearch: PlayerResearch): void =>
       playerResearch.addAdvance(Electricity)
     );
+
+    expect(obsoleted).to.equal(1);
+  });
+
+  // civ-clone/web-renderer#1626: v474.05 counts civilizations 1–7 only, so what the Barbarians know changes nothing.
+  it('should not count the Barbarians as the first to discover what makes a Wonder obsolete', async (): Promise<void> => {
+    const ruleRegistry = new RuleRegistry(),
+      advanceRegistry = new AdvanceRegistry(),
+      wonderRegistry = new WonderRegistry(),
+      playerResearchRegistry = new PlayerResearchRegistry(),
+      [barbarians, owner, rival] = [
+        new Player(ruleRegistry),
+        new Player(ruleRegistry),
+        new Player(ruleRegistry),
+      ].map(
+        (player: Player): PlayerResearch =>
+          new PlayerResearch(player, advanceRegistry, ruleRegistry)
+      ),
+      city = await setUpCity({ player: owner.player(), ruleRegistry });
+
+    barbarians.player().setCivilization(new Barbarian());
+
+    let obsoleted = 0;
+
+    ruleRegistry.register(
+      ...researchComplete(playerResearchRegistry, ruleRegistry, wonderRegistry),
+      new Obsolete(new Effect((): void => void obsoleted++))
+    );
+
+    playerResearchRegistry.register(barbarians, owner, rival);
+    wonderRegistry.register(new Colossus(city, ruleRegistry));
+
+    barbarians.addAdvance(Electricity);
+
+    expect(obsoleted).to.equal(0);
+
+    rival.addAdvance(Electricity);
+
+    expect(obsoleted).to.equal(1);
+
+    owner.addAdvance(Electricity);
 
     expect(obsoleted).to.equal(1);
   });

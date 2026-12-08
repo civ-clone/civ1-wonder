@@ -1,3 +1,4 @@
+import Withheld from '@civ-clone/core-science/Rules/Withheld';
 import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
 import AvailableCityBuildItemsRegistry from '@civ-clone/core-city-build/AvailableCityBuildItemsRegistry';
 import {
@@ -192,5 +193,97 @@ describe('city:building-complete', (): void => {
     expect(playerResearch.progress().value()).equal(19);
     expect(playerResearch.complete()).length(4);
     expect(playerResearch.completed(Pottery)).false;
+  });
+  // civ-clone/web-renderer#1673: v474.05 makes both calls at once (`CITYMGT.C` ~761–762), so a completion withheld (a
+  //  computer player's on Chieftain) doesn't leave the next waiting for a research start that isn't coming.
+  const withholding = async (withheld: boolean[]) => {
+    const advanceRegistry = new AdvanceRegistry(),
+      availableCityBuildItemsRegistry = new AvailableCityBuildItemsRegistry(),
+      cityBuildRegistry = new CityBuildRegistry(),
+      playerResearchRegistry = new PlayerResearchRegistry(),
+      ruleRegistry = new RuleRegistry(),
+      wonderRegistry = new WonderRegistry(),
+      pendingEffects = new PendingEffectRegistry(),
+      city = await setUpCity(),
+      cityBuild = new CityBuild(
+        city,
+        availableCityBuildItemsRegistry,
+        ruleRegistry
+      ),
+      playerResearch = new PlayerResearch(
+        city.player(),
+        advanceRegistry,
+        ruleRegistry
+      );
+
+    advanceRegistry.register(Alphabet, BronzeWorking);
+    playerResearchRegistry.register(playerResearch);
+    cityBuildRegistry.register(cityBuild);
+    ruleRegistry.register(
+      ...buildCost(),
+      ...buildingComplete(
+        cityBuildRegistry,
+        playerResearchRegistry,
+        ruleRegistry,
+        wonderRegistry,
+        undefined,
+        pendingEffects
+      ),
+      ...playerResearchStarted(pendingEffects),
+      new Cost(new Effect(() => 20)),
+      new Withheld(new Effect((): boolean => withheld.shift() ?? false))
+    );
+    availableCityBuildItemsRegistry.register(
+      DarwinsVoyage as unknown as typeof Buildable
+    );
+
+    playerResearch.research(Alphabet);
+
+    cityBuild.build(DarwinsVoyage as unknown as typeof Buildable);
+    cityBuild.add(cityBuild.cost());
+    cityBuild.check();
+
+    return { pendingEffects, playerResearch, withheld };
+  };
+
+  it("should spend Darwin's Voyage's second completion at once when the first is withheld", async (): Promise<void> => {
+    const { pendingEffects, playerResearch, withheld } = await withholding([
+      true,
+      false,
+    ]);
+
+    expect(withheld).to.eql([]);
+    expect(playerResearch.completed(Alphabet)).true;
+    expect(playerResearch.complete()).length(1);
+    expect(pendingEffects.getByTarget(playerResearch)).length(0);
+  });
+
+  it('should spend both at once, and owe nothing more, when both are withheld', async (): Promise<void> => {
+    const { pendingEffects, playerResearch, withheld } = await withholding([
+      true,
+      true,
+    ]);
+
+    expect(withheld).to.eql([]);
+    expect(playerResearch.complete()).length(0);
+    expect(playerResearch.researching()).to.equal(Alphabet);
+    expect(pendingEffects.getByTarget(playerResearch)).length(0);
+
+    // Nothing is left to spend on the next research start.
+    playerResearch.research(BronzeWorking);
+
+    expect(playerResearch.complete()).length(0);
+  });
+
+  it('should keep the second for the next research start when the first is given', async (): Promise<void> => {
+    const { pendingEffects, playerResearch } = await withholding([false]);
+
+    expect(playerResearch.completed(Alphabet)).true;
+    expect(pendingEffects.getByTarget(playerResearch)).length(1);
+
+    playerResearch.research(BronzeWorking);
+
+    expect(playerResearch.completed(BronzeWorking)).true;
+    expect(pendingEffects.getByTarget(playerResearch)).length(0);
   });
 });
