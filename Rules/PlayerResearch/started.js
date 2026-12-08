@@ -25,8 +25,20 @@ const spendFreeResearch = (playerResearch, pendingEffect, pendingEffects) => {
         pendingEffects.discharge(pendingEffect);
         return;
     }
+    const researching = playerResearch.researching();
     pendingEffect.setData({ remaining: String(remaining - 1) });
     playerResearch.add(playerResearch.cost());
+    // A completion that was withheld (a computer player's on Chieftain, `civ1-science`) leaves the same advance being
+    //  researched, so no research start comes to spend the next one. v474.05 makes both calls at once (`CITYMGT.C`
+    //  ~761–762), so the next is spent now and rolls for itself (civ-clone/web-renderer#1673). Only while the debt is as
+    //  this call left it: a completion that starts the same advance again (Future Technology) has had the research start
+    //  spend it already.
+    if (researching !== null &&
+        playerResearch.researching() === researching &&
+        pendingEffects.getByTarget(playerResearch).includes(pendingEffect) &&
+        Number(pendingEffect.data().remaining) === remaining - 1) {
+        (0, exports.spendFreeResearch)(playerResearch, pendingEffect, pendingEffects);
+    }
 };
 exports.spendFreeResearch = spendFreeResearch;
 /**
