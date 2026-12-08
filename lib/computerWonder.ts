@@ -168,7 +168,9 @@ const costOf = (WonderType: typeof Wonder): number =>
  *
  * The Wonder is completed as a city's own would be (`BuildingComplete`), so it is announced, and a city building it
  *  has to choose again. With no person playing there is nobody to be measured against, and nothing is given.
- * v474.05 also sours its leader's attitude twice for Darwin's Voyage, which isn't done here.
+ * For Darwin's Voyage v474.05 then makes two calls civd names `reduce_attitude` (`TURN.C` 659–660): that is its
+ *  free-advance function (`ECONOMY.C` 543), the same two calls a city's own Darwin's Voyage makes (`CITYMGT.C`
+ *  761–762), so `BuildingComplete` gives them here too (civ-clone/web-renderer#1690).
  * civ-clone/web-renderer#174.
  */
 export const giveWonder = (
