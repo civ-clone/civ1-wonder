@@ -3,7 +3,6 @@ import './lib/requirements';
 
 import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
-import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import {
   Alphabet,
   Electricity,

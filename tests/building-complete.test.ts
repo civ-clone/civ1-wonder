@@ -1,3 +1,5 @@
+import Complete from '@civ-clone/core-science/Rules/Complete';
+import { FutureTechnology } from '@civ-clone/civ1-science/Advances';
 import Withheld from '@civ-clone/core-science/Rules/Withheld';
 import AdvanceRegistry from '@civ-clone/core-science/AdvanceRegistry';
 import AvailableCityBuildItemsRegistry from '@civ-clone/core-city-build/AvailableCityBuildItemsRegistry';
@@ -273,6 +275,65 @@ describe('city:building-complete', (): void => {
     playerResearch.research(BronzeWorking);
 
     expect(playerResearch.complete()).length(0);
+  });
+
+  // The check that the debt is as the call left it: a completion that starts the same advance again has had the
+  //  research start spend from it, and must not be spent from twice.
+  it('should give two completions, no more, when completing an advance starts it again (Future Technology)', async (): Promise<void> => {
+    const advanceRegistry = new AdvanceRegistry(),
+      availableCityBuildItemsRegistry = new AvailableCityBuildItemsRegistry(),
+      cityBuildRegistry = new CityBuildRegistry(),
+      playerResearchRegistry = new PlayerResearchRegistry(),
+      ruleRegistry = new RuleRegistry(),
+      wonderRegistry = new WonderRegistry(),
+      pendingEffects = new PendingEffectRegistry(),
+      city = await setUpCity(),
+      cityBuild = new CityBuild(
+        city,
+        availableCityBuildItemsRegistry,
+        ruleRegistry
+      ),
+      playerResearch = new PlayerResearch(
+        city.player(),
+        advanceRegistry,
+        ruleRegistry
+      );
+
+    advanceRegistry.register(FutureTechnology);
+    playerResearchRegistry.register(playerResearch);
+    cityBuildRegistry.register(cityBuild);
+    ruleRegistry.register(
+      ...buildCost(),
+      ...buildingComplete(
+        cityBuildRegistry,
+        playerResearchRegistry,
+        ruleRegistry,
+        wonderRegistry,
+        undefined,
+        pendingEffects
+      ),
+      ...playerResearchStarted(pendingEffects),
+      new Cost(new Effect(() => 20)),
+      // A player that goes straight on to the next one.
+      new Complete(
+        new Effect((research: PlayerResearch): void =>
+          research.research(FutureTechnology)
+        )
+      )
+    );
+    availableCityBuildItemsRegistry.register(
+      DarwinsVoyage as unknown as typeof Buildable
+    );
+
+    playerResearch.research(FutureTechnology);
+
+    cityBuild.build(DarwinsVoyage as unknown as typeof Buildable);
+    cityBuild.add(cityBuild.cost());
+    cityBuild.check();
+
+    expect(playerResearch.complete()).length(2);
+    expect(playerResearch.researching()).to.equal(FutureTechnology);
+    expect(pendingEffects.getByTarget(playerResearch)).length(0);
   });
 
   it('should keep the second for the next research start when the first is given', async (): Promise<void> => {
