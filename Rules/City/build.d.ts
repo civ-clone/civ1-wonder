@@ -24,6 +24,10 @@ export declare const builtOnceRule: (
  * A computer player's city isn't offered a Wonder: v474.05's never choose one to build (`ECONOMY.C` `find_slot`
  *  leaves every Wonder unranked for them), and are given theirs instead (`lib/computerWonder`). A person's city is
  *  offered them as ever, whoever chooses for it, and so is the city of a player nobody plays yet. civ-clone/web-renderer#174.
+ *
+ * Only Civ1's own 21, the ones the computer players are given (`WONDER_ORDER`): a Wonder a plugin adds, such as
+ *  Culture's, is never given, so a computer player's city builds it as it builds any other building
+ *  (civ-clone/plugin-culture#22).
  */
 export declare const computerBuildsNoneRule: (
   clientRegistry?: ClientRegistry,

@@ -17,6 +17,9 @@ exports.HOOVER_DAM_PLANT_RULE_PREFIX = 'civ1-wonder:city/build/hoover-dam-plant'
  * (civ-clone/web-renderer#174).
  */
 exports.COMPUTER_WONDER_RULE = 'civ1-wonder:turn/start/computer-wonder';
-/** A computer player's city isn't offered a Wonder to build: it's given them (`COMPUTER_WONDER_RULE`). */
+/**
+ * A computer player's city isn't offered one of Civ1's own 21 Wonders to build: it's given them
+ *  (`COMPUTER_WONDER_RULE`). A Wonder a plugin adds is built as any other building.
+ */
 exports.COMPUTER_BUILDS_NO_WONDER_RULE = 'civ1-wonder:city/build/computer-builds-none';
 //# sourceMappingURL=RuleIds.js.map
