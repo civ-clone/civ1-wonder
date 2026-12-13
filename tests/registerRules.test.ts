@@ -204,12 +204,16 @@ describe('registerRules', (): void => {
     //  that built it already can't choose it again at that point, before #971 as after: `civ1-city-improvement`'s
     //  `city/build/not-built` refuses an improvement the city has. So neither its queue nor Auto (`civ1-city`'s
     //  `building-complete/auto`, which runs before this package's `building-complete`) can start it again.
-    it('should go on to the next thing queued, dropping the same Wonder queued again', async (): Promise<void> => {
+    // A Wonder goes in the build line once (civ1-city's `BuildOnce`, civ-clone/web-renderer#949), so it can't be queued
+    //  behind itself to be dropped when it completes.
+    it('should go on to the next thing queued, the same Wonder refused a place in the queue', async (): Promise<void> => {
       const { cancelled, game, home, produce, state } = await setUp(),
         homeBuild = game.cityBuilds.getByCity(home);
 
       homeBuild.build(Pyramids as unknown as typeof Buildable);
-      homeBuild.enqueue(Pyramids as unknown as typeof Buildable);
+      expect(() =>
+        homeBuild.enqueue(Pyramids as unknown as typeof Buildable)
+      ).to.throw("Cannot queue Pyramids, it's already being built or queued.");
       homeBuild.enqueue(Colossus as unknown as typeof Buildable);
       produce(home, 300);
 
@@ -218,7 +222,7 @@ describe('registerRules', (): void => {
         cleared: null,
         progress: 0,
         queued: [],
-        queueDropped: ['Pyramids'],
+        queueDropped: [],
       });
       expect(cancelled).eql([]);
       expect(
