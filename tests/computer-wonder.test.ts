@@ -417,6 +417,26 @@ describe("a computer player's Wonder (civ-clone/web-renderer#174)", (): void => 
     expect((rule.process(city, Pyramids as any) as any).validate()).true;
   });
 
+  it("doesn't keep a Wonder a plugin adds from a computer player's city, as none is given (civ-clone/plugin-culture#22)", (): void => {
+    class PluginWonder extends Wonder {}
+
+    const city = { player: () => 'player' } as unknown as City,
+      rule = computerBuildsNoneRule(
+        {
+          getBy: (key: string, player: string) =>
+            player === 'person' ? [{}] : [Object.create(AIClient.prototype)],
+        } as any,
+        { entries: () => ['player', 'person'] } as any
+      ),
+      // The city's player is the computer's; 'person' is played by a person.
+      refused = (BuildItem: unknown): boolean =>
+        rule.validate(city, BuildItem as any) &&
+        !(rule.process(city, BuildItem as any) as any).validate();
+
+    expect(refused(Pyramids)).true;
+    expect(refused(PluginWonder)).false;
+  });
+
   it("goes by the game's requirements as they stand, not as they were listed", async (): Promise<void> => {
     const { dependencies, requirementRegistry } = await setup(
         3,

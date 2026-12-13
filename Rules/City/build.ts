@@ -13,6 +13,7 @@ import {
   instance as clientRegistryInstance,
 } from '@civ-clone/core-client/ClientRegistry';
 import { HooverDam } from '../../Wonders';
+import { WONDER_ORDER } from '../../lib/computerWonder';
 import {
   PlayerRegistry,
   instance as playerRegistryInstance,
@@ -91,6 +92,10 @@ export const builtOnceRule = (
  * A computer player's city isn't offered a Wonder: v474.05's never choose one to build (`ECONOMY.C` `find_slot`
  *  leaves every Wonder unranked for them), and are given theirs instead (`lib/computerWonder`). A person's city is
  *  offered them as ever, whoever chooses for it, and so is the city of a player nobody plays yet. civ-clone/web-renderer#174.
+ *
+ * Only Civ1's own 21, the ones the computer players are given (`WONDER_ORDER`): a Wonder a plugin adds, such as
+ *  Culture's, is never given, so a computer player's city builds it as it builds any other building
+ *  (civ-clone/plugin-culture#22).
  */
 export const computerBuildsNoneRule = (
   clientRegistry: ClientRegistry = clientRegistryInstance,
@@ -98,9 +103,9 @@ export const computerBuildsNoneRule = (
 ): Build =>
   new Build(
     COMPUTER_BUILDS_NO_WONDER_RULE,
-    Wonder,
+    ...WONDER_ORDER,
     new Criterion((city: City, BuildItem: IConstructor): boolean =>
-      Object.isPrototypeOf.call(Wonder, BuildItem)
+      WONDER_ORDER.includes(BuildItem as unknown as typeof Wonder)
     ),
     new Effect(
       (city: City): IBuildCriterion =>
