@@ -115,7 +115,7 @@ describe('civ1-wonder requirements', (): void => {
       )
     ).eql(ids(getBuildRules()));
     expect(ids(getResearchCompleteRules())).eql([
-      null,
+      'civ1-wonder:player/research-complete/great-library',
       ...[
         'civ1-wonder:wonder/obsolete/Colossus',
         'civ1-wonder:wonder/obsolete/CopernicusObservatory',

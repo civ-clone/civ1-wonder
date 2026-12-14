@@ -111,6 +111,10 @@ export const deriveObsoleteRules =
  */
 export const greatLibraryKnownBy: number = 2;
 
+/** The Great Library's rule's id, which a plugin can place its own rule against (core-rule's `Before`, `After`). */
+export const GREAT_LIBRARY_RULE =
+  'civ1-wonder:player/research-complete/great-library';
+
 /** The Great Library's rule: the hand-written part of what happens when research completes. */
 export const greatLibraryRules = (
   playerResearchRegistry: PlayerResearchRegistry = playerResearchRegistryInstance,
@@ -119,6 +123,7 @@ export const greatLibraryRules = (
   requirementRegistry: RequirementRegistry = requirementRegistryInstance
 ): Complete[] => [
   new Complete(
+    GREAT_LIBRARY_RULE,
     new Criterion(
       (): boolean =>
         wonderRegistry.some(standingOfType(GreatLibrary)) &&

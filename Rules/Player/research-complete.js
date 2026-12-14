@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getRules = exports.greatLibraryRules = exports.greatLibraryKnownBy = exports.deriveObsoleteRules = exports.obsoleteRulesFor = void 0;
+exports.getRules = exports.greatLibraryRules = exports.GREAT_LIBRARY_RULE = exports.greatLibraryKnownBy = exports.deriveObsoleteRules = exports.obsoleteRulesFor = void 0;
 const RequirementRegistry_1 = require("@civ-clone/core-requirement/RequirementRegistry");
 const obsolete_1 = require("../lib/obsolete");
 const Requirements_1 = require("../../Requirements");
@@ -55,9 +55,11 @@ exports.deriveObsoleteRules = deriveObsoleteRules;
  *  which checks as anyone gains an advance (civ-clone/web-renderer#1286).
  */
 exports.greatLibraryKnownBy = 2;
+/** The Great Library's rule's id, which a plugin can place its own rule against (core-rule's `Before`, `After`). */
+exports.GREAT_LIBRARY_RULE = 'civ1-wonder:player/research-complete/great-library';
 /** The Great Library's rule: the hand-written part of what happens when research completes. */
 const greatLibraryRules = (playerResearchRegistry = PlayerResearchRegistry_1.instance, ruleRegistry = RuleRegistry_1.instance, wonderRegistry = WonderRegistry_1.instance, requirementRegistry = RequirementRegistry_1.instance) => [
-    new Complete_1.default(new Criterion_1.default(() => wonderRegistry.some(standingOfType(Wonders_1.GreatLibrary)) &&
+    new Complete_1.default(exports.GREAT_LIBRARY_RULE, new Criterion_1.default(() => wonderRegistry.some(standingOfType(Wonders_1.GreatLibrary)) &&
         !(0, obsolete_1.isObsolete)(Wonders_1.GreatLibrary, playerResearchRegistry, requirementRegistry)), new Criterion_1.default((playerResearch, completedResearch) => {
         const [owningPlayer] = wonderRegistry
             .filter(standingOfType(Wonders_1.GreatLibrary))
