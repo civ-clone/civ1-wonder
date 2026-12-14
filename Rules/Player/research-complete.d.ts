@@ -29,6 +29,9 @@ export declare const deriveObsoleteRules: (
  *  which checks as anyone gains an advance (civ-clone/web-renderer#1286).
  */
 export declare const greatLibraryKnownBy: number;
+/** The Great Library's rule's id, which a plugin can place its own rule against (core-rule's `Before`, `After`). */
+export declare const GREAT_LIBRARY_RULE =
+  'civ1-wonder:player/research-complete/great-library';
 /** The Great Library's rule: the hand-written part of what happens when research completes. */
 export declare const greatLibraryRules: (
   playerResearchRegistry?: PlayerResearchRegistry,
