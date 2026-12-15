@@ -88,6 +88,7 @@ import {
   RequirementRegistry,
   instance as requirementRegistryInstance,
 } from '@civ-clone/core-requirement/RequirementRegistry';
+import { met } from '@civ-clone/core-requirement/Requirement';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import { IConstructor } from '@civ-clone/core-registry/Registry';
 import isHuman from '@civ-clone/civ1-difficulty/isHuman';
@@ -211,27 +212,30 @@ export const giveWonder = (
     aPersonHas = (AdvanceType: typeof Advance | null): boolean =>
       people.some((person: Player): boolean => has(person, AdvanceType)),
     // Whether `player` knows the advances the Wonder needs, by the game's requirements as they stand: the entries the
-    //  build rules are made from, which a plugin may have changed, each needing all of its advances or any one, as it
-    //  says. What an entry needs besides advances isn't asked here.
+    //  build rules are made from, which a plugin may have changed, judged as they judge them (`met`: all of an entry's
+    //  targets or any one, held by the player or, for a `world` entry, by anyone but the barbarians). Only advances are
+    //  asked about: there is no city in hand, so what an entry needs besides (a Wonder, a building, a condition) isn't
+    //  asked here, and counts as held.
     canBuild = (player: Player, WonderType: typeof Wonder): boolean =>
       requirementRegistry
         .for(WonderType as unknown as IConstructor, 'requires')
-        .every((entry): boolean => {
-          const advances = entry.targets.filter((target): boolean =>
-            Object.isPrototypeOf.call(Advance, target)
-          ) as (typeof Advance)[];
+        .every((entry): boolean =>
+          met(entry, (target): boolean => {
+            if (!Object.isPrototypeOf.call(Advance, target)) {
+              return true;
+            }
 
-          return (
-            advances.length === 0 ||
-            (entry.mode === 'any'
-              ? advances.some((AdvanceType): boolean =>
-                  has(player, AdvanceType)
+            const AdvanceType = target as typeof Advance;
+
+            return entry.range === 'world'
+              ? playerResearchRegistry.some(
+                  (playerResearch): boolean =>
+                    playerResearch.completed(AdvanceType) &&
+                    !isBarbarian(playerResearch.player())
                 )
-              : advances.every((AdvanceType): boolean =>
-                  has(player, AdvanceType)
-                ))
-          );
-        }),
+              : has(player, AdvanceType);
+          })
+        ),
     // A player the computer plays, as the rule that keeps Wonders from their builds has it: one nobody plays yet is
     //  given nothing.
     isComputer = (player: Player): boolean =>
@@ -277,8 +281,7 @@ export const giveWonder = (
 
     const player = city.player();
 
-    // The barbarians hold cities and are nobody's rival for a Wonder: they keep no government, research or treasury
-    //  to ask.
+    // The barbarians hold cities but are nobody's rival for a Wonder, so they are skipped.
     if (isBarbarian(player)) {
       continue;
     }

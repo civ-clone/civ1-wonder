@@ -145,6 +145,14 @@ const setup = async (
         completed: (AdvanceType: typeof Advance) =>
           (side(player).advances ?? []).includes(AdvanceType),
       }),
+      some: (predicate: (research: unknown) => boolean) =>
+        players.some((player: Player): boolean =>
+          predicate({
+            completed: (AdvanceType: typeof Advance) =>
+              (side(player).advances ?? []).includes(AdvanceType),
+            player: () => player,
+          })
+        ),
     },
     playerTreasuryRegistry: {
       getByPlayerAndType: (player: Player) => ({
@@ -480,6 +488,60 @@ describe("a computer player's Wonder (civ-clone/web-renderer#174)", (): void => 
     expect(await given([Masonry], 'any')).instanceof(Pyramids);
     expect(await given([Masonry], 'all')).null;
     expect(await given([Masonry, BronzeWorking], 'all')).instanceof(Pyramids);
+  });
+
+  it('counts an entry as met when any of its targets is, even one that is not an advance, as the build rules do', async (): Promise<void> => {
+    const given = async (mode: 'all' | 'any') => {
+      const { dependencies, requirementRegistry } = await setup(
+          3,
+          [{ person: true }, { advances: [], size: 4 }],
+          [wonderDraw(Pyramids), slotDraw(1), 0, 0, 0, 0, 0, 0]
+        ),
+        entry = requirementRegistry
+          .for(Pyramids as any, 'requires')
+          .find(({ targets }) => targets.includes(Masonry as any))!;
+
+      // A plugin has the Pyramids need Bronze Working or the Colossus: a Wonder isn't asked about here, so it holds.
+      requirementRegistry.replace(entry.id, {
+        ...entry,
+        mode,
+        targets: [BronzeWorking as any, Colossus as any],
+      } as any);
+
+      return giveWonder(dependencies);
+    };
+
+    expect(await given('any')).instanceof(Pyramids);
+    // Needing both, it is the advance that counts.
+    expect(await given('all')).null;
+  });
+
+  it('counts an advance anyone holds where a requirement is of the world', async (): Promise<void> => {
+    const given = async (range: 'player' | 'world', personHolds: boolean) => {
+      const { dependencies, requirementRegistry } = await setup(
+          3,
+          [
+            { person: true, advances: personHolds ? [BronzeWorking] : [] },
+            { advances: [], size: 4 },
+          ],
+          [wonderDraw(Pyramids), slotDraw(1), 0, 0, 0, 0, 0, 0]
+        ),
+        entry = requirementRegistry
+          .for(Pyramids as any, 'requires')
+          .find(({ targets }) => targets.includes(Masonry as any))!;
+
+      requirementRegistry.replace(entry.id, {
+        ...entry,
+        range,
+        targets: [BronzeWorking as any],
+      } as any);
+
+      return giveWonder(dependencies);
+    };
+
+    expect(await given('world', true)).instanceof(Pyramids);
+    expect(await given('world', false)).null;
+    expect(await given('player', true)).null;
   });
 
   it('gives nothing to the city of a player nobody plays', async (): Promise<void> => {

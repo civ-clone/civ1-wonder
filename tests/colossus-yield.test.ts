@@ -18,6 +18,8 @@ import AvailableGovernmentRegistry from '@civ-clone/core-government/AvailableGov
 import City from '@civ-clone/core-city/City';
 import CityYield from '@civ-clone/core-city/Rules/Yield';
 import { Colossus } from '../Wonders';
+import Effect from '@civ-clone/core-rule/Effect';
+import Priority from '@civ-clone/core-rule/Priority';
 import Government from '@civ-clone/core-government/Government';
 import { LEADER_CELEBRATION } from '@civ-clone/civ1-city-happiness/lib/cityStatus';
 import Player from '@civ-clone/core-player/Player';
@@ -51,6 +53,16 @@ describe('city:yield:colossus', (): void => {
       withColossus = true,
       withCelebration = false,
       celebrationFirst = false,
+      // Called with the city's yields so far by a rule standing in for trade routes and corruption, which read them.
+      observe,
+    }: {
+      celebrating?: boolean;
+      polluted?: boolean;
+      railroad?: boolean;
+      withColossus?: boolean;
+      withCelebration?: boolean;
+      celebrationFirst?: boolean;
+      observe?: (yields: Yield[]) => void;
     } = {}
   ): Yield[] => {
     const ruleRegistry = new RuleRegistry(),
@@ -62,7 +74,7 @@ describe('city:yield:colossus', (): void => {
         new AvailableGovernmentRegistry(),
         ruleRegistry
       ),
-      tiles: { id: () => string; yields: () => Yield[] }[] = [],
+      tiles: { id: () => string; yields: (player?: Player) => Yield[] }[] = [],
       city = {
         destroyed: () => false,
         player: () => player,
@@ -97,7 +109,12 @@ describe('city:yield:colossus', (): void => {
     );
 
     squares.forEach((square: Yield[] | number, i: number): void => {
-      const tile = { id: () => `tile-${i}`, yields: (): Yield[] => tileYields },
+      // Tile yields are kept per player: a call that doesn't ask for the city's player gets nothing.
+      const tile = {
+          id: () => `tile-${i}`,
+          yields: (forPlayer?: Player): Yield[] =>
+            forPlayer === player ? tileYields : [],
+        },
         tileYields: Yield[] =
           typeof square === 'number' ? [new Trade(square, 'Terrain')] : square;
 
@@ -128,13 +145,37 @@ describe('city:yield:colossus', (): void => {
           )
         : [];
 
+    // Trade routes and corruption come after the worked squares, at the default priority of such rules. It is
+    //  registered first, so that of two rules at the same priority it would run before the Colossus'.
+    if (observe) {
+      ruleRegistry.register(
+        new CityYield(
+          new Priority(500),
+          new Effect((city: City, yields: Yield[]): void =>
+            observe([...yields])
+          )
+        )
+      );
+    }
+
     ruleRegistry.register(
       ...(celebrationFirst
         ? [...celebrationRules, ...colossusRules]
         : [...colossusRules, ...celebrationRules])
     );
 
-    return ruleRegistry.process(CityYield, city, []).flat() as Yield[];
+    // As `City#yields` runs them: each rule is given the yields so far.
+    const yields: Yield[] = [];
+
+    ruleRegistry.get(CityYield).forEach((rule: CityYield): void => {
+      if (rule.validate(city, yields)) {
+        yields.push(
+          ...([rule.process(city, yields)].flat().filter(Boolean) as Yield[])
+        );
+      }
+    });
+
+    return yields;
   };
 
   const total = (yields: Yield[], YieldType: typeof Yield): number =>
@@ -314,6 +355,70 @@ describe('city:yield:colossus', (): void => {
         });
 
         expect(2 + total(yields, Trade)).to.equal(expected);
+      });
+    })
+  );
+
+  it("is added before the rules that read a city's trade, such as trade routes and corruption", (): void => {
+    let seen: Yield[] = [];
+
+    setUp(Monarchy, [ocean()], {
+      observe: (yields: Yield[]): void => {
+        seen = yields;
+      },
+    });
+
+    // The Ocean's 2 under Monarchy goes to 3, so the Colossus has added 1 by the time a rule at Priority(500) looks.
+    expect(total(seen, Trade)).to.equal(1);
+  });
+
+  (
+    [
+      // Monarchy, celebrating, an Ocean (2) with a railroad: its own 2 + 1 = 3. Celebration takes it to 3 + 1 = 4 (The
+      //  Republic's bonus, on the railroad's too), and the Colossus' 1 goes through the railroad's half (+1) to 5.
+      [
+        'an Ocean with a railroad under Monarchy',
+        Monarchy,
+        3,
+        { railroad: true },
+        5,
+      ],
+      // Despotism, celebrating: no penalty, so the 3 stays 3 where the square gives 2, and the Colossus takes it to 4.
+      [
+        'an Ocean with a railroad under Despotism',
+        Despotism,
+        2,
+        { railroad: true },
+        4,
+      ],
+      // Monarchy, celebrating, a polluted Ocean: its own 2 halves to 1. Celebration: (2 + 1) halved, rounded up, is 2.
+      //  The Colossus' 1 makes (3 + 1) halved, which is 2 too, so it adds nothing.
+      ['a polluted Ocean under Monarchy', Monarchy, 1, { polluted: true }, 2],
+    ] as [
+      string,
+      typeof Government,
+      number,
+      { railroad?: boolean; polluted?: boolean },
+      number
+    ][]
+  ).forEach(([name, GovernmentType, own, options, expected]): void =>
+    [false, true].forEach((celebrationFirst: boolean): void => {
+      it(`gives ${name} ${expected} trade when its city celebrates, with celebration's rule ${
+        celebrationFirst ? 'first' : 'last'
+      }`, (): void => {
+        // `own` is what the square yields now, for a city that isn't celebrating: the rest comes from the rules.
+        expect(
+          own +
+            total(
+              setUp(GovernmentType, [2], {
+                ...options,
+                celebrating: true,
+                withCelebration: true,
+                celebrationFirst,
+              }),
+              Trade
+            )
+        ).to.equal(expected);
       });
     })
   );
