@@ -21,6 +21,7 @@ const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Wonder_1 = require("@civ-clone/core-wonder/Wonder");
 const Requirements_1 = require("../../Requirements");
 const wonderHistory_1 = require("../../lib/wonderHistory");
+const isBarbarian_1 = require("@civ-clone/base-civilization-barbarian/isBarbarian");
 const onWonderLandMass_1 = require("../lib/onWonderLandMass");
 /**
  * A Wonder is built once in the world, and never again, even once it is lost with its city: a state of the game, so a
@@ -49,7 +50,8 @@ const computerBuildsNoneRule = (clientRegistry = ClientRegistry_1.instance, play
 exports.computerBuildsNoneRule = computerBuildsNoneRule;
 /**
  * The rule `entry` is played by: a city may build its subject only once each advance and Wonder it `requires` is held,
- * by the city's player or, for a `world` entry, by anyone (the Manhattan Project, for Nuclear units). A Wonder in a
+ * by the city's player or, for a `world` entry, by anyone (the Manhattan Project, for Nuclear units; an advance
+ * anyone but the barbarians knows). A Wonder in a
  * `world` entry counts once it has ever been built, even if it has been lost with its city since: v474.05 offers
  * Nuclear units once the Manhattan Project has ever been built (`ECONOMY.C` `find_slot` 190:
  * `if (i == 25 && (marvel_site[17] == -1 || !has_tech(civ, 27))) continue;`), and a lost Wonder is `0x80`, not `-1`
@@ -71,8 +73,10 @@ const buildRulesFor = (entry, playerResearchRegistry = PlayerResearchRegistry_1.
                     ? wonderRegistry.getByCity(city).some(isTarget)
                     : wonderRegistry.getByPlayer(city.player()).some(isTarget);
         }
+        // The barbarians' advances count for nobody, as base-wonder's `buildRulesFor` has it (civ-clone/web-renderer#1776).
         return entry.range === 'world'
-            ? playerResearchRegistry.some((playerResearch) => playerResearch.completed(target))
+            ? playerResearchRegistry.some((playerResearch) => playerResearch.completed(target) &&
+                !(0, isBarbarian_1.default)(playerResearch.player()))
             : playerResearchRegistry
                 .getByPlayer(city.player())
                 .completed(target);

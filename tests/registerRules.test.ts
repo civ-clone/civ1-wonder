@@ -154,6 +154,25 @@ describe('registerRules', (): void => {
     ).eql(['civ1-wonder:city/process-yield/drop-built-wonder']);
   });
 
+  it("should build the Colossus' trade rule from the game's own registries, not the global instances", async (): Promise<void> => {
+    const { game, home, away } = await setUp(),
+      colossusTrade = (city: City): number =>
+        city
+          .yields()
+          .filter((cityYield: Yield) =>
+            cityYield.values().some(([, provider]) => provider === 'Colossus')
+          ).length;
+
+    expect(colossusTrade(home)).equal(0);
+
+    // In this game's registry only: the rule finds it through the registries `registerRules` was given.
+    game.wonders.register(new Colossus(home, game.rules));
+
+    expect(globalWonders.entries()).eql([]);
+    expect(colossusTrade(home)).equal(1);
+    expect(colossusTrade(away)).equal(0);
+  });
+
   it("should refuse a Wonder lost in the game, and offer Nuclear units, from the game's own registries", async (): Promise<void> => {
     const { available, away, game, home } = await setUp(),
       awayBuild = game.cityBuilds.getByCity(away);

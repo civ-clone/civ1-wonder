@@ -145,6 +145,14 @@ const setup = async (
         completed: (AdvanceType: typeof Advance) =>
           (side(player).advances ?? []).includes(AdvanceType),
       }),
+      some: (predicate: (research: unknown) => boolean) =>
+        players.some((player: Player): boolean =>
+          predicate({
+            completed: (AdvanceType: typeof Advance) =>
+              (side(player).advances ?? []).includes(AdvanceType),
+            player: () => player,
+          })
+        ),
     },
     playerTreasuryRegistry: {
       getByPlayerAndType: (player: Player) => ({
@@ -259,7 +267,9 @@ describe("a computer player's Wonder (civ-clone/web-renderer#174)", (): void => 
     expect(await given({ advances: [], size: 4 })).false;
     expect(
       await given({ advances: [Masonry], size: 4 }, (made) =>
-        made.wonderRegistry.register(new Pyramids(made.cities[0]))
+        made.wonderRegistry.register(
+          new Pyramids(made.cities[0], new RuleRegistry())
+        )
       )
     ).false;
   });
@@ -480,6 +490,94 @@ describe("a computer player's Wonder (civ-clone/web-renderer#174)", (): void => 
     expect(await given([Masonry], 'any')).instanceof(Pyramids);
     expect(await given([Masonry], 'all')).null;
     expect(await given([Masonry, BronzeWorking], 'all')).instanceof(Pyramids);
+  });
+
+  it("counts an entry as met when any of its targets is, a Wonder of the player's included, as the build rules do", async (): Promise<void> => {
+    const given = async (mode: 'all' | 'any', holdsColossus: boolean) => {
+      const { cities, dependencies, requirementRegistry, wonderRegistry } =
+          await setup(
+            3,
+            [{ person: true }, { advances: [], size: 4 }],
+            [wonderDraw(Pyramids), slotDraw(1), 0, 0, 0, 0, 0, 0]
+          ),
+        entry = requirementRegistry
+          .for(Pyramids as any, 'requires')
+          .find(({ targets }) => targets.includes(Masonry as any))!;
+
+      // A plugin has the Pyramids need Bronze Working or the Colossus, standing among the player's.
+      requirementRegistry.replace(entry.id, {
+        ...entry,
+        mode,
+        targets: [BronzeWorking as any, Colossus as any],
+      } as any);
+
+      if (holdsColossus) {
+        // Its own rule registry, so the global one's `Created` rules don't record it for later tests.
+        wonderRegistry.register(new Colossus(cities[1], new RuleRegistry()));
+      }
+
+      return giveWonder(dependencies);
+    };
+
+    expect(await given('any', true)).instanceof(Pyramids);
+    // Holding neither, it isn't met.
+    expect(await given('any', false)).null;
+    // Needing both, the advance is missing.
+    expect(await given('all', true)).null;
+  });
+
+  it('counts an advance anyone holds where a requirement is of the world', async (): Promise<void> => {
+    const given = async (range: 'player' | 'world', personHolds: boolean) => {
+      const { dependencies, requirementRegistry } = await setup(
+          3,
+          [
+            { person: true, advances: personHolds ? [BronzeWorking] : [] },
+            { advances: [], size: 4 },
+          ],
+          [wonderDraw(Pyramids), slotDraw(1), 0, 0, 0, 0, 0, 0]
+        ),
+        entry = requirementRegistry
+          .for(Pyramids as any, 'requires')
+          .find(({ targets }) => targets.includes(Masonry as any))!;
+
+      requirementRegistry.replace(entry.id, {
+        ...entry,
+        range,
+        targets: [BronzeWorking as any],
+      } as any);
+
+      return giveWonder(dependencies);
+    };
+
+    expect(await given('world', true)).instanceof(Pyramids);
+    expect(await given('world', false)).null;
+    expect(await given('player', true)).null;
+  });
+
+  it("counts no advance of the barbarians' where a requirement is of the world", async (): Promise<void> => {
+    const { cities, dependencies, requirementRegistry } = await setup(
+        3,
+        [
+          { person: true },
+          { advances: [], size: 4 },
+          { advances: [BronzeWorking], size: 1 },
+        ],
+        [wonderDraw(Pyramids), slotDraw(1), 0, 0, 0, 0, 0, 0]
+      ),
+      entry = requirementRegistry
+        .for(Pyramids as any, 'requires')
+        .find(({ targets }) => targets.includes(Masonry as any))!;
+
+    requirementRegistry.replace(entry.id, {
+      ...entry,
+      range: 'world',
+      targets: [BronzeWorking as any],
+    } as any);
+
+    // Only the barbarians know Bronze Working.
+    cities[2].player().setCivilization(new Barbarian());
+
+    expect(giveWonder(dependencies)).null;
   });
 
   it('gives nothing to the city of a player nobody plays', async (): Promise<void> => {
