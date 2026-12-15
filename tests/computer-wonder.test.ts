@@ -267,7 +267,9 @@ describe("a computer player's Wonder (civ-clone/web-renderer#174)", (): void => 
     expect(await given({ advances: [], size: 4 })).false;
     expect(
       await given({ advances: [Masonry], size: 4 }, (made) =>
-        made.wonderRegistry.register(new Pyramids(made.cities[0]))
+        made.wonderRegistry.register(
+          new Pyramids(made.cities[0], new RuleRegistry())
+        )
       )
     ).false;
   });
