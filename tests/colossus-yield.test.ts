@@ -145,7 +145,7 @@ describe('city:yield:colossus', (): void => {
           )
         : [];
 
-    // Trade routes and corruption come after the worked squares, at the default priority of such rules. It is
+    // Trade routes and corruption come after the worked squares, at civ1-city's trade routes' priority, 500. It is
     //  registered first, so that of two rules at the same priority it would run before the Colossus'.
     if (observe) {
       ruleRegistry.register(

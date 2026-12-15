@@ -114,12 +114,14 @@ describe('the computer player Wonder rule, with real registries (civ-clone/web-r
   });
 
   it("gives nothing when the city drawn is a person's, and still runs", async (): Promise<void> => {
-    const { game } = await setUp(
+    const { game, remaining } = await setUp(
       // Every try draws the person's city (the game's level, King, gives four).
       [0, 1, 2, 3].flatMap(() => [draws[0], 0.5 / 128])
     );
 
     expect(() => game.rules.process(Start, game.turn)).not.throw();
     expect(game.wonders.entries()).eql([]);
+    // All four tries were made.
+    expect(remaining).eql([]);
   });
 });

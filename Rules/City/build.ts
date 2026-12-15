@@ -57,6 +57,7 @@ import { IConstructor } from '@civ-clone/core-registry/Registry';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import buildRequirements from '../../Requirements';
 import { everBuilt, isStanding } from '../../lib/wonderHistory';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import { onWonderLandMass } from '../lib/onWonderLandMass';
 
 /**
@@ -161,9 +162,12 @@ export const buildRulesFor = (
         : wonderRegistry.getByPlayer(city.player()).some(isTarget);
     }
 
+    // The barbarians' advances count for nobody, as base-wonder's `buildRulesFor` has it (civ-clone/web-renderer#1776).
     return entry.range === 'world'
-      ? playerResearchRegistry.some((playerResearch: PlayerResearch): boolean =>
-          playerResearch.completed(target as typeof Advance)
+      ? playerResearchRegistry.some(
+          (playerResearch: PlayerResearch): boolean =>
+            playerResearch.completed(target as typeof Advance) &&
+            !isBarbarian(playerResearch.player())
         )
       : playerResearchRegistry
           .getByPlayer(city.player())

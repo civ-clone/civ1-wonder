@@ -82,7 +82,7 @@ import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import { NuclearFission } from '@civ-clone/civ1-science/Advances';
 import Player from '@civ-clone/core-player/Player';
 import Wonder from '@civ-clone/core-wonder/Wonder';
-import { everBuilt } from './wonderHistory';
+import { everBuilt, isStanding } from './wonderHistory';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import {
   RequirementRegistry,
@@ -213,14 +213,33 @@ export const giveWonder = (
       people.some((person: Player): boolean => has(person, AdvanceType)),
     // Whether `player` knows the advances the Wonder needs, by the game's requirements as they stand: the entries the
     //  build rules are made from, which a plugin may have changed, judged as they judge them (`met`: all of an entry's
-    //  targets or any one, held by the player or, for a `world` entry, by anyone but the barbarians). Only advances are
-    //  asked about: there is no city in hand, so what an entry needs besides (a Wonder, a building, a condition) isn't
-    //  asked here, and counts as held.
+    //  targets or any one). An advance is held by the player or, for a `world` entry, by anyone but the barbarians; a
+    //  Wonder stands among the player's or, for a `world` entry, has ever been built. There is no city in hand, so a
+    //  `city` entry's Wonder, and any other kind of target, isn't asked about here, and counts as held.
     canBuild = (player: Player, WonderType: typeof Wonder): boolean =>
       requirementRegistry
         .for(WonderType as unknown as IConstructor, 'requires')
         .every((entry): boolean =>
           met(entry, (target): boolean => {
+            if (Object.isPrototypeOf.call(Wonder, target)) {
+              const TargetWonder = target as typeof Wonder;
+
+              return entry.range === 'world'
+                ? everBuilt(
+                    TargetWonder,
+                    wonderRegistry,
+                    cityImprovementRegistry
+                  )
+                : entry.range === 'player'
+                ? wonderRegistry
+                    .getByPlayer(player)
+                    .some(
+                      (wonder: Wonder): boolean =>
+                        wonder instanceof TargetWonder && isStanding(wonder)
+                    )
+                : true;
+            }
+
             if (!Object.isPrototypeOf.call(Advance, target)) {
               return true;
             }

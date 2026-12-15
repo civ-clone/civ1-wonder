@@ -21,6 +21,7 @@ const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Wonder_1 = require("@civ-clone/core-wonder/Wonder");
 const Requirements_1 = require("../../Requirements");
 const wonderHistory_1 = require("../../lib/wonderHistory");
+const isBarbarian_1 = require("@civ-clone/base-civilization-barbarian/isBarbarian");
 const onWonderLandMass_1 = require("../lib/onWonderLandMass");
 /**
  * A Wonder is built once in the world, and never again, even once it is lost with its city: a state of the game, so a
@@ -71,8 +72,10 @@ const buildRulesFor = (entry, playerResearchRegistry = PlayerResearchRegistry_1.
                     ? wonderRegistry.getByCity(city).some(isTarget)
                     : wonderRegistry.getByPlayer(city.player()).some(isTarget);
         }
+        // The barbarians' advances count for nobody, as base-wonder's `buildRulesFor` has it (civ-clone/web-renderer#1776).
         return entry.range === 'world'
-            ? playerResearchRegistry.some((playerResearch) => playerResearch.completed(target))
+            ? playerResearchRegistry.some((playerResearch) => playerResearch.completed(target) &&
+                !(0, isBarbarian_1.default)(playerResearch.player()))
             : playerResearchRegistry
                 .getByPlayer(city.player())
                 .completed(target);
